@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>보민이의 학습 뽀모도로 타이머</title>
+    <!-- Tailwind CSS (스타일) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+        }
+    </script>
+    <!-- FontAwesome (아이콘) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        /* 부드러운 진행 바 애니메이션 */
+        #progress-bar {
+            transition: width 1s linear, background-color 0.5s ease;
+        }
+        /* 플래시 효과 */
+        .flash-active {
+            opacity: 0.5 !important;
+        }
+        /* 숨김 처리 유틸리티 */
+        .hidden-element {
+            display: none !important;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-4 sm:p-8 transition-colors duration-500 bg-sky-100 text-slate-800 dark:bg-slate-900 dark:text-slate-100 relative">
+
+    <!-- 플래시 효과 오버레이 -->
+    <div id="flash-overlay" class="fixed inset-0 bg-white z-50 pointer-events-none opacity-0 transition-opacity duration-1000"></div>
+
+    <div id="main-card" class="w-full max-w-2xl rounded-3xl shadow-2xl border p-6 sm:p-10 transition-all duration-500 bg-white border-sky-200 dark:bg-slate-800 dark:border-slate-700 relative overflow-hidden">
+        
+        <!-- 상단 컨트롤 (소리, 다크모드, 전체화면) -->
+        <div class="flex justify-end gap-3 mb-4">
+            <button id="btn-sound" class="w-10 h-10 flex justify-center items-center rounded-full hover:bg-slate-200 dark:hover:bg-slate-700 transition" title="소리 설정">
+                <i id="icon-sound" class="fa-solid fa-volume-high text-slate-600 dark:text-slate-300"></i>
+            </button>
+            <button id="btn-theme" class="w-10 h-10 flex justify-center items-center rounded-full hover:bg-slate-200 dark:hover:bg-slate-700 transition" title="다크/라이트 모드">
+                <i id="icon-theme" class="fa-solid fa-moon text-slate-600 dark:text-slate-300"></i>
+            </button>
+            <button id="btn-fullscreen" class="hidden sm:flex w-10 h-10 justify-center items-center rounded-full hover:bg-slate-200 dark:hover:bg-slate-700 transition" title="전체 화면">
+                <i id="icon-fullscreen" class="fa-solid fa-expand text-slate-600 dark:text-slate-300"></i>
+            </button>
+        </div>
+
+        <!-- 타이틀 -->
+        <h1 class="text-2xl sm:text-3xl font-bold text-center mb-8 bg-gradient-to-r from-blue-600 to-indigo-600 dark:from-blue-400 dark:to-indigo-400 bg-clip-text text-transparent">
+            보민이의 학습 뽀모도로 타이머
+        </h1>
+
+        <!-- 메인 타이머 (전자시계형) -->
+        <div class="flex justify-center mb-6">
+            <div id="timer-display" class="font-mono text-7xl sm:text-9xl font-bold tracking-wider bg-slate-900 text-cyan-400 px-8 py-6 rounded-3xl shadow-[0_0_30px_rgba(34,211,238,0.2)] border border-slate-700">
+                50:00
+            </div>
+        </div>
+
+        <!-- 상태 표시 -->
+        <div id="status-box" class="flex flex-col items-center justify-center p-4 rounded-2xl mb-6 border-2 transition-colors duration-300 bg-blue-100 border-blue-400 dark:bg-blue-900/30">
+            <div class="flex items-center gap-2 mb-2">
+                <span id="status-icon"><i class="fa-solid fa-circle-check text-blue-500 text-2xl"></i></span>
+                <span id="status-text" class="text-xl font-bold text-blue-500">현재 상태: 집중 학습 중</span>
+            </div>
+            <p id="status-message" class="text-lg font-medium text-center">보민이, 지금은 몰입할 시간이에요!</p>
+            <p id="break-tip" class="text-sm mt-2 opacity-80 animate-pulse hidden-element">💡 팁이 여기에 표시됩니다.</p>
+        </div>
+
+        <!-- 진행 바 -->
+        <div class="w-full bg-slate-200 dark:bg-slate-700 rounded-full h-4 mb-2 overflow-hidden shadow-inner relative">
+            <div id="progress-bar" class="h-4 rounded-full bg-blue-500 w-0"></div>
+        </div>
+        <div class="flex justify-between text-sm font-medium text-slate-500 dark:text-slate-400 mb-8 px-2">
+            <span id="session-info">현재 세션: 1번째 집중</span>
+            <span id="completed-info">완료한 집중: 0회 (무한)</span>
+        </div>
+
+        <!-- 컨트롤 버튼 -->
+        <div class="flex justify-center gap-4 mb-10">
+            <button id="btn-start" class="flex items-center gap-2 px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-full font-bold shadow-lg shadow-blue-500/30 transition transform hover:scale-105">
+                <i class="fa-solid fa-play"></i> 시작
+            </button>
+            <button id="btn-pause" class="hidden-element flex items-center gap-2 px-6 py-3 bg-amber-500 hover:bg-amber-600 text-white rounded-full font-bold shadow-lg shadow-amber-500/30 transition transform hover:scale-105">
+                <i class="fa-solid fa-pause"></i> 일시정지
+            </button>
+            <button id="btn-restart" class="flex items-center gap-2 px-6 py-3 bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 rounded-full font-bold shadow transition transform hover:scale-105">
+                <i class="fa-solid fa-rotate-left"></i> 다시 시작
+            </button>
+        </div>
+
+        <!-- AI 플래너 영역 -->
+        <div class="p-5 rounded-2xl border mb-8 bg-white border-sky-200 shadow-sm dark:bg-slate-800 dark:border-slate-600 transition-colors duration-500">
+            <div class="flex items-center gap-2 mb-4">
+                <i class="fa-solid fa-wand-magic-sparkles text-indigo-500 text-xl"></i>
+                <h3 class="font-bold text-slate-700 dark:text-slate-200">✨ AI 뽀모도로 플래너</h3>
+            </div>
+            
+            <div id="ai-input-area" class="flex flex-col sm:flex-row gap-3">
+                <input type="text" id="ai-goal-input" placeholder="오늘의 학습 목표 (예: 역사 조선시대 복습)" 
+                    class="flex-1 px-4 py-3 rounded-xl border focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-slate-50 border-slate-300 text-slate-800 dark:bg-slate-700 dark:border-slate-600 dark:text-white"
+                />
+                <button id="btn-generate-ai" class="px-5 py-3 bg-indigo-500 hover:bg-indigo-600 disabled:bg-indigo-300 disabled:cursor-not-allowed text-white rounded-xl font-bold transition shadow-md whitespace-nowrap flex items-center justify-center gap-2">
+                    <span>✨ 목표 쪼개기</span>
+                </button>
+            </div>
+
+            <div id="ai-tasks-area" class="hidden-element space-y-3">
+                <div class="flex justify-between items-center mb-2">
+                    <p class="font-medium text-slate-600 dark:text-slate-300">
+                        🎯 목표: <span id="ai-current-goal" class="text-indigo-500 dark:text-indigo-400 font-bold"></span>
+                    </p>
+                    <button id="btn-clear-ai" class="p-2 text-slate-400 hover:text-red-500 transition rounded-full hover:bg-slate-100 dark:hover:bg-slate-700" title="목표 초기화">
+                        <i class="fa-solid fa-trash-can"></i>
+                    </button>
+                </div>
+                <ul id="ai-task-list" class="space-y-2">
+                    <!-- Tasks will be injected here -->
+                </ul>
+                <p class="text-xs text-slate-500 text-center mt-3">* 50분 집중 시간에 맞춰 위 세션들을 하나씩 클리어해보세요!</p>
+            </div>
+        </div>
+
+        <!-- 응원 메시지 -->
+        <div class="text-center mb-8">
+            <p id="cheer-message" class="text-lg italic font-medium text-slate-600 dark:text-slate-300">
+                " 보민이, 오늘의 한 페이지가 내일의 자신감을 만들어요! "
+            </p>
+        </div>
+
+        <!-- 설정 영역 -->
+        <div class="p-5 rounded-2xl border bg-slate-50 border-slate-200 dark:bg-slate-800 dark:border-slate-600 transition-colors duration-500">
+            <div class="flex items-center gap-2 mb-4">
+                <i class="fa-solid fa-gear text-slate-500 text-xl"></i>
+                <h3 class="font-bold text-slate-700 dark:text-slate-200">시간 설정 (분)</h3>
+            </div>
+            
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">집중 시간</label>
+                    <input type="number" id="setting-focus" value="50" min="1"
+                        class="w-full px-4 py-2 rounded-xl border focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white border-slate-300 text-slate-800 dark:bg-slate-700 dark:border-slate-600 dark:text-white"
+                    />
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">휴식 시간</label>
+                    <input type="number" id="setting-break" value="10" min="1"
+                        class="w-full px-4 py-2 rounded-xl border focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white border-slate-300 text-slate-800 dark:bg-slate-700 dark:border-slate-600 dark:text-white"
+                    />
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">반복 횟수 (0: 무한)</label>
+                    <input type="number" id="setting-iterations" value="0" min="0"
+                        class="w-full px-4 py-2 rounded-xl border focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white border-slate-300 text-slate-800 dark:bg-slate-700 dark:border-slate-600 dark:text-white"
+                    />
+                </div>
+            </div>
+            <button id="btn-apply-settings" class="w-full py-3 bg-slate-800 hover:bg-slate-900 dark:bg-slate-600 dark:hover:bg-slate-500 text-white rounded-xl font-bold transition shadow-md">
+                설정 적용 (타이머 초기화)
+            </button>
+        </div>
+
+    </div>
+
+    <!-- JavaScript (로직) -->
+    <script>
+        // --- 상수 및 데이터 ---
+        const CHEER_MESSAGES = [
+            "보민이, 오늘의 한 페이지가 내일의 자신감을 만들어요!",
+            "보민이, 지금의 집중이 실력을 만들어요.",
+            "딱 50분만 몰입해 볼까요?",
+            "잘하고 있어요. 조금만 더 힘내요!",
+            "휴식도 공부의 일부예요. 잠시 숨을 고르세요.",
+            "다시 시작할 준비가 되었어요! 파이팅!"
+        ];
+
+        const BREAK_TIPS = [
+            "의자에서 일어나 가볍게 기지개를 켜보세요.",
+            "창밖을 보며 눈의 피로를 풀어주세요.",
+            "시원한 물을 한 잔 마시고 오세요.",
+            "어깨와 목을 부드럽게 돌려주세요."
+        ];
+
+        // --- 전역 상태 ---
+        let state = {
+            settings: { focus: 50, break: 10, iterations: 0 },
+            timeLeft: 50 * 60,
+            mode: 'focus', // 'focus' | 'break'
+            isRunning: false,
+            currentSession: 1,
+            completedFocus: 0,
+            soundEnabled: true,
+            darkMode: false,
+            fullScreen: false,
+            aiTasks: [],
+            aiGoal: ''
+        };
+
+        let timerInterval = null;
+        let audioCtx = null;
+
+        // --- DOM 엘리먼트 ---
+        const els = {
+            html: document.documentElement,
+            timerDisplay: document.getElementById('timer-display'),
+            statusBox: document.getElementById('status-box'),
+            statusIcon: document.getElementById('status-icon'),
+            statusText: document.getElementById('status-text'),
+            statusMessage: document.getElementById('status-message'),
+            breakTip: document.getElementById('break-tip'),
+            progressBar: document.getElementById('progress-bar'),
+            sessionInfo: document.getElementById('session-info'),
+            completedInfo: document.getElementById('completed-info'),
+            cheerMessage: document.getElementById('cheer-message'),
+            
+            btnStart: document.getElementById('btn-start'),
+            btnPause: document.getElementById('btn-pause'),
+            btnRestart: document.getElementById('btn-restart'),
+            btnSound: document.getElementById('btn-sound'),
+            iconSound: document.getElementById('icon-sound'),
+            btnTheme: document.getElementById('btn-theme'),
+            iconTheme: document.getElementById('icon-theme'),
+            btnFullscreen: document.getElementById('btn-fullscreen'),
+            iconFullscreen: document.getElementById('icon-fullscreen'),
+            
+            inputFocus: document.getElementById('setting-focus'),
+            inputBreak: document.getElementById('setting-break'),
+            inputIterations: document.getElementById('setting-iterations'),
+            btnApplySettings: document.getElementById('btn-apply-settings'),
+            flashOverlay: document.getElementById('flash-overlay'),
+
+            aiInputArea: document.getElementById('ai-input-area'),
+            aiTasksArea: document.getElementById('ai-tasks-area'),
+            aiGoalInput: document.getElementById('ai-goal-input'),
+            btnGenerateAi: document.getElementById('btn-generate-ai'),
+            aiCurrentGoal: document.getElementById('ai-current-goal'),
+            btnClearAi: document.getElementById('btn-clear-ai'),
+            aiTaskList: document.getElementById('ai-task-list')
+        };
+
+        // --- 유틸리티 ---
+        function formatTime(seconds) {
+            const m = Math.floor(seconds / 60).toString().padStart(2, '0');
+            const s = (seconds % 60).toString().padStart(2, '0');
+            return `${m}:${s}`;
+        }
+
+        // --- UI 업데이트 렌더러 ---
+        function render() {
+            // 다크모드 렌더링
+            if (state.darkMode) els.html.classList.add('dark');
+            else els.html.classList.remove('dark');
+            
+            els.iconTheme.className = state.darkMode 
+                ? "fa-solid fa-sun text-yellow-400" 
+                : "fa-solid fa-moon text-slate-600";
+
+            // 사운드 아이콘
+            els.iconSound.className = state.soundEnabled 
+                ? "fa-solid fa-volume-high text-slate-600 dark:text-slate-300" 
+                : "fa-solid fa-volume-xmark text-slate-400";
+
+            // 전체화면 아이콘
+            els.iconFullscreen.className = state.fullScreen 
+                ? "fa-solid fa-compress text-slate-600 dark:text-slate-300" 
+                : "fa-solid fa-expand text-slate-600 dark:text-slate-300";
+
+            // 타이머 시간
+            els.timerDisplay.textContent = formatTime(state.timeLeft);
+
+            // 상태(focus/break)에 따른 테마 업데이트
+            if (state.mode === 'focus') {
+                els.statusBox.className = `flex flex-col items-center justify-center p-4 rounded-2xl mb-6 border-2 transition-colors duration-300 ${state.darkMode ? 'bg-blue-900/30' : 'bg-blue-100'} border-blue-400`;
+                els.statusIcon.innerHTML = `<i class="fa-solid fa-circle-check text-blue-500 text-2xl"></i>`;
+                els.statusText.className = `text-xl font-bold text-blue-500`;
+                els.statusText.textContent = `현재 상태: 집중 학습 중`;
+                els.statusMessage.textContent = `보민이, 지금은 몰입할 시간이에요!`;
+                els.breakTip.classList.add('hidden-element');
+                els.progressBar.className = `h-4 rounded-full transition-all duration-1000 ease-linear bg-blue-500`;
+            } else {
+                els.statusBox.className = `flex flex-col items-center justify-center p-4 rounded-2xl mb-6 border-2 transition-colors duration-300 ${state.darkMode ? 'bg-amber-900/30' : 'bg-amber-100'} border-amber-400`;
+                els.statusIcon.innerHTML = `<i class="fa-solid fa-mug-hot text-amber-500 text-2xl"></i>`;
+                els.statusText.className = `text-xl font-bold text-amber-500`;
+                els.statusText.textContent = `현재 상태: 휴식 중`;
+                els.statusMessage.textContent = `보민이, 눈과 몸을 잠시 쉬게 해요!`;
+                els.breakTip.classList.remove('hidden-element');
+                els.progressBar.className = `h-4 rounded-full transition-all duration-1000 ease-linear bg-amber-500`;
+            }
+
+            // 진행률 계산
+            const totalSeconds = state.mode === 'focus' ? state.settings.focus * 60 : state.settings.break * 60;
+            const progressPercent = totalSeconds > 0 ? ((totalSeconds - state.timeLeft) / totalSeconds) * 100 : 0;
+            els.progressBar.style.width = `${progressPercent}%`;
+
+            // 세션 정보
+            els.sessionInfo.textContent = `현재 세션: ${state.currentSession}번째 ${state.mode === 'focus' ? '집중' : '휴식'}`;
+            const iterText = state.settings.iterations > 0 ? `/ ${state.settings.iterations}회` : '(무한)';
+            els.completedInfo.textContent = `완료한 집중: ${state.completedFocus}회 ${iterText}`;
+
+            // 버튼 표시 전환
+            if (state.isRunning) {
+                els.btnStart.classList.add('hidden-element');
+                els.btnPause.classList.remove('hidden-element');
+            } else {
+                els.btnStart.classList.remove('hidden-element');
+                els.btnPause.classList.add('hidden-element');
+            }
+
+            // AI 태스크 렌더링
+            if (state.aiTasks.length === 0) {
+                els.aiInputArea.classList.remove('hidden-element');
+                els.aiTasksArea.classList.add('hidden-element');
+            } else {
+                els.aiInputArea.classList.add('hidden-element');
+                els.aiTasksArea.classList.remove('hidden-element');
+                els.aiCurrentGoal.textContent = state.aiGoal;
+                
+                els.aiTaskList.innerHTML = state.aiTasks.map((task, idx) => {
+                    const bgClass = task.done 
+                        ? (state.darkMode ? 'bg-slate-700/50 border-slate-600 opacity-50' : 'bg-slate-50 border-slate-200 opacity-60')
+                        : (state.darkMode ? 'bg-slate-700 border-indigo-500/30' : 'bg-indigo-50 border-indigo-200');
+                    const textClass = task.done ? 'line-through' : '';
+                    const textColor = state.darkMode ? 'text-slate-200' : 'text-slate-700';
+                    
+                    return `
+                        <li class="flex items-start gap-3 p-3 rounded-lg border transition ${bgClass}">
+                            <input type="checkbox" ${task.done ? 'checked' : ''} onchange="toggleAiTask(${idx})"
+                                class="mt-1 w-5 h-5 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer">
+                            <span class="flex-1 ${textClass}">
+                                <span class="font-bold text-indigo-500 dark:text-indigo-400 mr-2">세션 ${idx + 1}.</span>
+                                <span class="${textColor}">${task.text}</span>
+                            </span>
+                        </li>
+                    `;
+                }).join('');
+            }
+        }
+
+        // --- 오디오 처리 (Web Audio API) ---
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+        }
+
+        function playBeep(type) {
+            if (!state.soundEnabled) return;
+            initAudio();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+
+            const osc = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            
+            osc.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+            osc.type = 'sine';
+            
+            if (type === 'focusEnd') {
+                osc.frequency.setValueAtTime(523.25, audioCtx.currentTime); 
+                osc.frequency.setValueAtTime(659.25, audioCtx.currentTime + 0.2); 
+            } else {
+                osc.frequency.setValueAtTime(659.25, audioCtx.currentTime); 
+                osc.frequency.setValueAtTime(880.00, audioCtx.currentTime + 0.2); 
+            }
+
+            gainNode.gain.setValueAtTime(0, audioCtx.currentTime);
+            gainNode.gain.linearRampToValueAtTime(0.5, audioCtx.currentTime + 0.1);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.8);
+            osc.start(audioCtx.currentTime);
+            osc.stop(audioCtx.currentTime + 0.8);
+        }
+
+        // --- 플래시 효과 ---
+        function triggerFlash() {
+            els.flashOverlay.classList.remove('opacity-0');
+            els.flashOverlay.classList.add('flash-active');
+            setTimeout(() => {
+                els.flashOverlay.classList.remove('flash-active');
+                els.flashOverlay.classList.add('opacity-0');
+            }, 1000);
+        }
+
+        // --- 타이머 코어 로직 ---
+        function handleTick() {
+            if (state.timeLeft > 0) {
+                state.timeLeft--;
+                render();
+            } else {
+                // 시간 초과 처리
+                if (state.mode === 'focus') {
+                    playBeep('focusEnd');
+                    triggerFlash();
+                    state.completedFocus++;
+                    
+                    if (state.settings.iterations > 0 && state.completedFocus >= state.settings.iterations) {
+                        state.isRunning = false;
+                        state.mode = 'focus';
+                        state.timeLeft = state.settings.focus * 60;
+                        clearInterval(timerInterval);
+                    } else {
+                        state.mode = 'break';
+                        state.timeLeft = state.settings.break * 60;
+                        const tipIdx = Math.floor(Math.random() * BREAK_TIPS.length);
+                        els.breakTip.textContent = `💡 ${BREAK_TIPS[tipIdx]}`;
+                    }
+                } else {
+                    playBeep('breakEnd');
+                    triggerFlash();
+                    state.mode = 'focus';
+                    state.timeLeft = state.settings.focus * 60;
+                    state.currentSession++;
+                    const cheerIdx = Math.floor(Math.random() * CHEER_MESSAGES.length);
+                    els.cheerMessage.textContent = `" ${CHEER_MESSAGES[cheerIdx]} "`;
+                }
+                render();
+            }
+        }
+
+        // --- 이벤트 핸들러 ---
+        els.btnStart.addEventListener('click', () => {
+            initAudio(); // 사용자 인터랙션 시 오디오 초기화
+            if (!state.isRunning) {
+                state.isRunning = true;
+                timerInterval = setInterval(handleTick, 1000);
+                render();
+            }
+        });
+
+        els.btnPause.addEventListener('click', () => {
+            state.isRunning = false;
+            clearInterval(timerInterval);
+            render();
+        });
+
+        els.btnRestart.addEventListener('click', () => {
+            state.isRunning = false;
+            clearInterval(timerInterval);
+            state.mode = 'focus';
+            state.timeLeft = state.settings.focus * 60;
+            render();
+        });
+
+        els.btnApplySettings.addEventListener('click', () => {
+            const focusVal = Math.max(1, parseInt(els.inputFocus.value) || 50);
+            const breakVal = Math.max(1, parseInt(els.inputBreak.value) || 10);
+            const iterVal = Math.max(0, parseInt(els.inputIterations.value) || 0);
+
+            state.settings = { focus: focusVal, break: breakVal, iterations: iterVal };
+            els.inputFocus.value = focusVal;
+            els.inputBreak.value = breakVal;
+            els.inputIterations.value = iterVal;
+            
+            state.isRunning = false;
+            clearInterval(timerInterval);
+            state.mode = 'focus';
+            state.timeLeft = focusVal * 60;
+            state.currentSession = 1;
+            state.completedFocus = 0;
+            render();
+        });
+
+        els.btnTheme.addEventListener('click', () => {
+            state.darkMode = !state.darkMode;
+            render();
+        });
+
+        els.btnSound.addEventListener('click', () => {
+            state.soundEnabled = !state.soundEnabled;
+            render();
+        });
+
+        els.btnFullscreen.addEventListener('click', () => {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(err => console.log(err));
+                state.fullScreen = true;
+            } else {
+                if (document.exitFullscreen) {
+                    document.exitFullscreen();
+                    state.fullScreen = false;
+                }
+            }
+            render();
+        });
+
+        // 풀스크린 변화 감지 (ESC 눌러서 끌 때 동기화)
+        document.addEventListener('fullscreenchange', () => {
+            state.fullScreen = !!document.fullscreenElement;
+            render();
+        });
+
+        // --- AI 관련 로직 ---
+        window.toggleAiTask = function(index) {
+            state.aiTasks[index].done = !state.aiTasks[index].done;
+            render();
+        };
+
+        els.btnClearAi.addEventListener('click', () => {
+            state.aiTasks = [];
+            state.aiGoal = '';
+            els.aiGoalInput.value = '';
+            els.aiGoalInput.classList.remove('border-red-400', 'bg-red-50');
+            els.aiGoalInput.placeholder = "오늘의 학습 목표 (예: 역사 조선시대 복습)";
+            render();
+        });
+
+        els.aiGoalInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') generateAiPlan();
+        });
+
+        els.btnGenerateAi.addEventListener('click', generateAiPlan);
+
+        async function generateAiPlan() {
+            const goal = els.aiGoalInput.value.trim();
+            if (!goal) return;
+
+            // 로딩 상태 처리
+            const btnSpan = els.btnGenerateAi.querySelector('span');
+            btnSpan.textContent = "✨ 플랜 짜는 중...";
+            btnSpan.classList.add('animate-pulse');
+            els.btnGenerateAi.disabled = true;
+            els.aiGoalInput.classList.remove('border-red-400', 'bg-red-50');
+
+            try {
+                const apiKey = ""; // Canvas 환경에서 자동 주입됨
+                const prompt = `학생(이름: 보민)이 뽀모도로 기법(50분 집중)으로 다음 목표를 공부하려고 합니다: "${goal}". 이 목표를 달성하기 위해 50분 단위로 할 수 있는 구체적인 학습 작업(Task) 3~4개를 작성해주세요. 각 작업은 짧고 명확하게 적어주세요.`;
+                
+                const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        contents: [{ parts: [{ text: prompt }] }],
+                        systemInstruction: { parts: [{ text: "너는 친절하고 동기를 부여하는 초/중학생 맞춤형 학습 플래너 AI야." }] },
+                        generationConfig: {
+                            responseMimeType: "application/json",
+                            responseSchema: {
+                                type: "OBJECT",
+                                properties: {
+                                    tasks: { type: "ARRAY", items: { type: "STRING" } }
+                                }
+                            }
+                        }
+                    })
+                });
+
+                const data = await response.json();
+                const resultText = data.candidates?.[0]?.content?.parts?.[0]?.text;
+                
+                if (resultText) {
+                    const parsed = JSON.parse(resultText);
+                    state.aiGoal = goal;
+                    state.aiTasks = parsed.tasks.map(task => ({ text: task, done: false }));
+                } else {
+                    throw new Error("결과 없음");
+                }
+            } catch (error) {
+                console.error("AI 생성 중 오류:", error);
+                els.aiGoalInput.value = "";
+                els.aiGoalInput.placeholder = "오류가 발생했습니다. 다시 시도해주세요.";
+                els.aiGoalInput.classList.add('border-red-400', 'bg-red-50');
+            } finally {
+                btnSpan.textContent = "✨ 목표 쪼개기";
+                btnSpan.classList.remove('animate-pulse');
+                els.btnGenerateAi.disabled = false;
+                render();
+            }
+        }
+
+        // --- 초기화 ---
+        render();
+
+    </script>
+</body>
+</html>
